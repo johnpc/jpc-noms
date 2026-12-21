@@ -4,7 +4,7 @@
 favorites to a shared **rotation**, and build a **nom** — a collaborative shortlist that belongs to
 _both_ partners. Either person can add options or mark one **selected**; the other is notified by push
 the moment it happens. Selecting a nom sends the restaurant's address to the paired **Tesla's
-navigation** via the Tessie API.
+navigation** via a Home Assistant webhook (official Tesla Fleet integration).
 
 Product shape descends from `~/repo/jpc-eats` (search + rotation + the Tesla hand-off). Architecture,
 quality bar, and toolchain descend from `~/repo/stoop` → `~/repo/spork` — when a pattern is unclear
@@ -78,7 +78,7 @@ above is all that's needed.)
 
 Ionic 8 + React 19 + TypeScript (strict) + Vite + Capacitor (**iOS only — no Android**). Backend is
 AWS Amplify Gen2 = Cognito + AppSync + DynamoDB. Restaurant data via the Google Places API (cached in
-DynamoDB). The Tesla hand-off is a DynamoDB-stream Lambda calling the Tessie API.
+DynamoDB). The Tesla hand-off is a DynamoDB-stream Lambda POSTing to a Home Assistant webhook.
 
 ## The collaborative model (the core of this app)
 
@@ -94,7 +94,7 @@ DynamoDB). The Tesla hand-off is a DynamoDB-stream Lambda calling the Tessie API
   _other_ member's registered `Device` tokens when an option is added or a nom is selected.
 - **Tesla** — a Lambda on the `Nom` stream fires when `selectedPlaceId` changes to a real value; it
   reads the place's `formattedAddress` from the `GoogleApiCache` and calls
-  `POST api.tessie.com/{VIN}/command/share?value={address}`. Gated by an `ALLOWED_OWNERS` allowlist.
+  `POST <HA_NAV_WEBHOOK_URL>` with `{"destination": address}` → HA `tesla_fleet.navigate_to_destination`. Gated by an `ALLOWED_OWNERS` allowlist.
 
 ## Amplify auth contract (client mode ↔ schema rule MUST match — stoop ADR 0004)
 
@@ -170,7 +170,7 @@ AWS_PROFILE=personal npx ampx sandbox   # deploy/refresh the personal backend
 - **Editor test user:** reused stoop creds in `.env.local` (`TEST_USERNAME`/`TEST_PASSWORD`); created in
   the sandbox Cognito pool and added to the `editors` group. `npm run ensure-editor` (re)creates it
   idempotently — CI runs it against every fresh per-run pool.
-- **Secrets** (`.env`, git-ignored): `GOOGLE_PLACES_API_KEY`, `TESSIE_API_KEY`, `TESLA_VIN`.
+- **Secrets** (`.env`, git-ignored): `GOOGLE_PLACES_API_KEY`. The HA nav webhook URL is in Secrets Manager (`jpc-noms/ha-nav-webhook`, read via `NAV_SECRET_ARN`).
 - iOS deploy runs on the self-hosted Mac mini (Xcode 27). `ITSAppUsesNonExemptEncryption=false` is set
   so App Store uploads don't prompt for export compliance.
 - **The iOS app must adopt the UIScene life cycle — or it does not launch at all.** Built with the

@@ -51,7 +51,7 @@ jobs:
           printf '[profile personal]\nregion=us-west-2\n' > ~/.aws/config
       - name: Deploy the per-run sandbox
         run: npm run sandbox:deploy
-      # The physical-car guard: a sandbox must never get the Tessie secret.
+      # The physical-car guard: a sandbox must never get the car-nav secret (old or new name).
       # backend.ts withholds it on sandbox deploys; prove that held before any
       # e2e selects a nom.
       - name: Verify the Tesla Lambda is inert
@@ -59,10 +59,10 @@ jobs:
           prefix=$(npm run -s sandbox:name | cut -c1-25)
           # A multiselect hash keeps null values (a plain projection drops them).
           fns=$(aws lambda list-functions --region us-west-2 --profile personal --output json \
-            --query "Functions[?starts_with(FunctionName,'$prefix') && contains(FunctionName,'sendtotesla')].{name:FunctionName,tessie:Environment.Variables.TESSIE_SECRET_ARN}")
+            --query "Functions[?starts_with(FunctionName,'$prefix') && contains(FunctionName,'sendtotesla')].{name:FunctionName,nav:Environment.Variables.NAV_SECRET_ARN,tessie:Environment.Variables.TESSIE_SECRET_ARN}")
           echo "sendToTesla Lambdas: $fns"
           [ "$(echo "$fns" | jq 'length')" -ge 1 ] || { echo "sendToTesla Lambda not found"; exit 1; }
-          [ "$(echo "$fns" | jq 'map(select(.tessie != null)) | length')" -eq 0 ] || { echo "Tessie is ARMED on a sandbox"; exit 1; }
+          [ "$(echo "$fns" | jq 'map(select(.nav != null or .tessie != null)) | length')" -eq 0 ] || { echo "Car nav is ARMED on a sandbox"; exit 1; }
       - name: Generate amplify_outputs.json (sandbox)
         run: npm run e2e-config
       # A fresh sandbox has an empty Cognito pool: create the editor account

@@ -2,7 +2,7 @@
  * Google Places API edges (network). Thin wrappers around fetch so the
  * handlers stay testable — mocked in handler tests. The API key comes from
  * Secrets Manager (GOOGLE_SECRET_ARN, JSON { GOOGLE_PLACES_API_KEY }), fetched
- * once per warm container and cached — same pattern as the Tessie edge, so it
+ * once per warm container and cached — same pattern as the Home Assistant nav edge, so it
  * works identically in sandbox and the Amplify prod build (no build-time env).
  */
 import { SecretsManagerClient, GetSecretValueCommand } from '@aws-sdk/client-secrets-manager';

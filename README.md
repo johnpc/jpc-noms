@@ -24,7 +24,7 @@ together.
   either phone and it shows up live on the other.
 - 🔔 **Real push notifications.** Your partner adds Joe's Pizza to tonight's nom → your phone buzzes.
 - 🚗 **Winner routes to the car.** Mark a nom selected and Noms sends the restaurant's address to your
-  Tesla's navigation (via Tessie) — no copy-paste, no "what's the address again?".
+  Tesla's navigation (via Home Assistant's Tesla Fleet integration) — no copy-paste, no "what's the address again?".
 - 👫 **Pair in one scan.** Point one phone's camera at your partner's QR code and you're connected —
   both apps update instantly and buzz. (Email invite works too.)
 - 🎲 **Can't decide? "Decide for us"** picks one of the nom's options at random — and still routes the
@@ -50,7 +50,7 @@ together.
 
 Ionic 8 + React 19 + TypeScript (strict) + Vite + Capacitor (iOS), on AWS Amplify Gen2 (Cognito +
 AppSync + DynamoDB). Restaurant data comes from the Google Places API; the Tesla hand-off runs through
-a DynamoDB-stream Lambda calling the Tessie API. Architecture, quality gates, and CI descend from the
+a DynamoDB-stream Lambda calling a Home Assistant webhook. Architecture, quality gates, and CI descend from the
 [stoop](https://github.com/johnpc/stoop) / [spork](https://github.com/johnpc/spork) reference apps.
 
 ## How it works
@@ -68,8 +68,8 @@ a DynamoDB-stream Lambda calling the Tessie API. Architecture, quality gates, an
 - **Push** rides a DynamoDB stream on the `Nom` table → a Lambda that notifies the _other_ partner via
   **APNs** (SNS) when an option is added or a nom is decided.
 - **The Tesla hand-off** is a second consumer of that stream: when a nom is marked selected, a Lambda
-  reads the winning place's address from the cache and calls the **Tessie** `share` command to set the
-  car's navigation. Tessie credentials live in **AWS Secrets Manager**, never in code or plaintext env.
+  reads the winning place's address from the cache and POSTs it to a single-purpose **Home Assistant webhook** that runs `tesla_fleet.navigate_to_destination`
+  to set the car's navigation. The webhook URL lives in **AWS Secrets Manager**, never in code or plaintext env.
 - **No AI generation** here — all content is real Google Places data + the two partners' own choices.
 
 ## Setup
@@ -78,7 +78,7 @@ a DynamoDB-stream Lambda calling the Tessie API. Architecture, quality gates, an
 git clone git@github.com:johnpc/jpc-noms.git
 cd jpc-noms
 npm install
-cp .env.example .env      # add your Google Places + Tessie keys
+cp .env.example .env      # add your Google Places key
 AWS_PROFILE=personal npx ampx sandbox   # deploy a personal backend
 npm run e2e-config        # pull amplify_outputs.json from the sandbox
 npm run dev               # http://localhost:5173
