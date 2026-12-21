@@ -6,5 +6,5 @@ export const sendToTeslaFunction = defineFunction({
   timeoutSeconds: 30,
   runtime: 20,
   // A DynamoDB-stream consumer wired in backend.ts (not a data resolver). Gets
-  // the Tessie creds + GoogleApiCache read grant there.
+  // the HA nav-webhook secret + GoogleApiCache read grant there.
 });

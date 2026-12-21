@@ -33,8 +33,10 @@ dotenv.config();
  */
 const GOOGLE_SECRET_ARN =
   'arn:aws:secretsmanager:us-west-2:566092841021:secret:jpc-noms/google-places-4ekimt';
-const TESSIE_SECRET_ARN =
-  'arn:aws:secretsmanager:us-west-2:566092841021:secret:jpc-noms/tessie-pY5skf';
+// Home Assistant webhook URL that can ONLY set the car's navigation (HA automation
+// "jpc-noms: send destination to Robit" → tesla_fleet.navigate_to_destination).
+const NAV_SECRET_ARN =
+  'arn:aws:secretsmanager:us-west-2:566092841021:secret:jpc-noms/ha-nav-webhook-Qv2I4V';
 // APNs SNS platform application (token auth, key 9ZC2WPB5WT / team JW5SC3NYUV /
 // bundle com.johncorser.noms). Hardcoded like the secret ARNs so it resolves in
 // the prod build (process.env is absent there). Setting this lights up push.
@@ -230,7 +232,7 @@ poke.addToRolePolicy(
 // --- Tesla: send-to-tesla ALSO consumes the Nom stream. When a nom's
 // selectedPlaceId changes to a real value (and its members are allowed), it
 // reads the place address from GoogleApiCache and sets the car's nav via
-// Tessie. Re-implements the recovered eats Lambda (pointed at Nom). ALLOWED_OWNERS
+// a Home Assistant webhook (official Tesla Fleet integration). Re-implements the recovered eats Lambda (pointed at Nom). ALLOWED_OWNERS
 // empty in sandbox = allow any member; set the household's two subs in prod. ---
 const tesla = backend.sendToTeslaFunction.resources.lambda;
 tesla.addEventSource(
@@ -249,24 +251,24 @@ tesla.addToRolePolicy(
     resources: [`${cacheTable.tableArn}/index/*`],
   }),
 );
-// SAFETY: only arm Tessie on the real (prod) backend. Every `ampx sandbox`
+// SAFETY: only arm the car on the real (prod) backend. Every `ampx sandbox`
 // deploy (CI's per-run sandboxes included) synthesizes with the CDK context
 // `amplify-backend-type=sandbox`; the prod pipeline build gets `branch`. The
 // older AMPLIFY_DEV_ACCOUNT_ID env var still forces sandbox mode. On a sandbox
 // we deliberately DON'T wire the secret ARN or the GetSecretValue grant, so
 // sendNavigation() is inert (creds()→null) and an e2e that selects a nom can
 // NEVER drive the physical car — even though sandbox ALLOWED_OWNERS is empty
-// (= allow any member). Tessie creds live in Secrets Manager (this drives the
-// car); the Lambda reads TESSIE_SECRET_ARN at runtime.
+// (= allow any member). The webhook URL lives in Secrets Manager (it drives the
+// car); the Lambda reads NAV_SECRET_ARN at runtime.
 const isSandbox =
   backend.stack.node.tryGetContext('amplify-backend-type') === 'sandbox' ||
   !!process.env.AMPLIFY_DEV_ACCOUNT_ID;
 if (!isSandbox) {
-  backend.sendToTeslaFunction.addEnvironment('TESSIE_SECRET_ARN', TESSIE_SECRET_ARN);
+  backend.sendToTeslaFunction.addEnvironment('NAV_SECRET_ARN', NAV_SECRET_ARN);
   tesla.addToRolePolicy(
     new PolicyStatement({
       actions: ['secretsmanager:GetSecretValue'],
-      resources: [TESSIE_SECRET_ARN],
+      resources: [NAV_SECRET_ARN],
     }),
   );
 }

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const e = vi.hoisted(() => ({ addressForPlace: vi.fn(), sendNavigation: vi.fn() }));
 vi.mock('../shared/placeAddress', () => ({ addressForPlace: e.addressForPlace }));
-vi.mock('../shared/tessie', () => ({ sendNavigation: e.sendNavigation }));
+vi.mock('../shared/homeAssistant', () => ({ sendNavigation: e.sendNavigation }));
 
 import { handler } from './handler';
 
