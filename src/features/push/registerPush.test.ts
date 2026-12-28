@@ -5,7 +5,7 @@ const h = vi.hoisted(() => ({
   requestPermissions: vi.fn(),
   checkPermissions: vi.fn(),
   addListener: vi.fn(),
-  removeAllListeners: vi.fn(),
+  remove: vi.fn(),
   register: vi.fn(),
   registerDevice: vi.fn(),
   unregisterDevice: vi.fn(),
@@ -16,7 +16,6 @@ vi.mock('@capacitor/push-notifications', () => ({
     requestPermissions: h.requestPermissions,
     checkPermissions: h.checkPermissions,
     addListener: h.addListener,
-    removeAllListeners: h.removeAllListeners,
     register: h.register,
   },
 }));
@@ -32,8 +31,8 @@ describe('enablePush', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     dispatchPush({ type: 'reset' });
-    h.addListener.mockResolvedValue(undefined);
-    h.removeAllListeners.mockResolvedValue(undefined);
+    h.addListener.mockResolvedValue({ remove: h.remove });
+    h.remove.mockResolvedValue(undefined);
     h.register.mockResolvedValue(undefined);
     h.registerDevice.mockResolvedValue(undefined);
   });
@@ -73,6 +72,17 @@ describe('enablePush', () => {
     await vi.waitFor(() =>
       expect(getPushState()).toEqual({ kind: 'registered', token: 'tok-abc' }),
     );
+  });
+
+  it('re-running removes only its own two listeners (never everyone’s)', async () => {
+    h.isNative.mockReturnValue(true);
+    h.requestPermissions.mockResolvedValue({ receive: 'granted' });
+    await enablePush('u1');
+    const removed = h.remove.mock.calls.length; // module state may hold earlier handles
+    dispatchPush({ type: 'reset' });
+    await enablePush('u1');
+    expect(h.remove).toHaveBeenCalledTimes(removed + 2);
+    expect(h.addListener).toHaveBeenCalledTimes(4);
   });
 
   it('a failed Device save fails the machine with the reason', async () => {
