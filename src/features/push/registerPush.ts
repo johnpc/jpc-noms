@@ -12,6 +12,7 @@ import { PushNotifications } from '@capacitor/push-notifications';
 import { registerDevice, unregisterDevice } from './deviceApi';
 import { setOptOut, noteError } from './pushPrefs';
 import { dispatchPush } from './pushStore';
+import { dropOwnedListeners, keepListener } from './ownedListeners';
 
 const native = (): boolean => Capacitor.isNativePlatform();
 
@@ -54,19 +55,23 @@ export async function enablePush(ownerSub: string): Promise<void> {
       return noteError(`permission not granted (${perm.receive})`);
 
     setOptOut(false); // enabling clears any prior in-app opt-out
-    // Remove any prior listeners first — enablePush can run more than once per
+    // Remove OUR prior listeners first — enablePush can run more than once per
     // launch, and stacking duplicate listeners was a latent bug. Then attach
     // BOTH before register() so neither event is missed.
-    await PushNotifications.removeAllListeners();
-    await PushNotifications.addListener('registration', (token) => {
-      dispatchPush({ type: 'token', token: token.value });
-      void registerDevice(token.value, ownerSub)
-        .then(() => dispatchPush({ type: 'saved' }))
-        .catch((e: unknown) => fail(`registerDevice failed: ${String(e)}`));
-    });
-    await PushNotifications.addListener('registrationError', (err) => {
-      fail(`APNs registrationError: ${JSON.stringify(err)}`);
-    });
+    await dropOwnedListeners();
+    keepListener(
+      await PushNotifications.addListener('registration', (token) => {
+        dispatchPush({ type: 'token', token: token.value });
+        void registerDevice(token.value, ownerSub)
+          .then(() => dispatchPush({ type: 'saved' }))
+          .catch((e: unknown) => fail(`registerDevice failed: ${String(e)}`));
+      }),
+    );
+    keepListener(
+      await PushNotifications.addListener('registrationError', (err) => {
+        fail(`APNs registrationError: ${JSON.stringify(err)}`);
+      }),
+    );
     await PushNotifications.register();
   } catch (e) {
     fail(`enablePush threw: ${String(e)}`);

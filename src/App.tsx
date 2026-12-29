@@ -6,6 +6,7 @@ import { AuthProvider } from './features/auth/AuthProvider';
 import { AuthGate } from './features/auth/AuthGate';
 import { AppRoutes } from './AppRoutes';
 import { usePushRegistration } from './features/push/usePushRegistration';
+import { usePushTapNavigation } from './features/push/usePushTapNavigation';
 import { useTheme } from './features/settings/useTheme';
 
 /* Core CSS required for Ionic components to work properly */
@@ -34,6 +35,12 @@ const AppEffects: React.FC = () => {
   return null;
 };
 
+/** Effects that need the Ionic router: a tapped push opens Today's nom. Renders nothing. */
+const RouterEffects: React.FC = () => {
+  usePushTapNavigation();
+  return null;
+};
+
 const App: React.FC = () => (
   <IonApp>
     <QueryClientProvider client={queryClient}>
@@ -41,6 +48,7 @@ const App: React.FC = () => (
         <AppEffects />
         <AuthGate>
           <IonReactRouter>
+            <RouterEffects />
             <AppRoutes />
           </IonReactRouter>
         </AuthGate>
